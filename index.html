@@ -1,0 +1,415 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Content Studio - AI自媒体内容工厂</title>
+<style>
+:root {
+  --bg: #0f0f0f;
+  --surface: #1a1a1a;
+  --surface2: #242424;
+  --border: #333;
+  --text: #e5e5e5;
+  --text2: #999;
+  --accent: #6c5ce7;
+  --accent2: #a29bfe;
+  --green: #00b894;
+  --red: #e17055;
+  --radius: 10px;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.6;
+  min-height: 100vh;
+}
+.app { max-width: 900px; margin: 0 auto; padding: 24px 16px; }
+.header { margin-bottom: 24px; }
+.header h1 { font-size: 24px; font-weight: 700; margin-bottom: 4px; }
+.header p { color: var(--text2); font-size: 14px; }
+
+/* API Key Bar */
+.key-bar {
+  display: flex; gap: 8px; margin-bottom: 20px; align-items: center;
+}
+.key-bar input {
+  flex: 1; padding: 10px 14px; background: var(--surface2); border: 1px solid var(--border);
+  border-radius: var(--radius); color: var(--text); font-size: 13px; outline: none;
+  font-family: monospace;
+}
+.key-bar input:focus { border-color: var(--accent); }
+.key-bar .badge {
+  padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 600;
+  background: var(--surface2); white-space: nowrap;
+}
+.key-bar .badge.on { background: #0d3b2e; color: var(--green); }
+.key-bar .badge.off { color: var(--text2); }
+
+/* Tabs */
+.tabs { display: flex; gap: 4px; margin-bottom: 20px; flex-wrap: wrap; }
+.tab {
+  padding: 8px 16px; border-radius: 20px; font-size: 13px; cursor: pointer;
+  background: var(--surface); color: var(--text2); border: 1px solid transparent;
+  transition: all .2s; user-select: none;
+}
+.tab:hover { background: var(--surface2); color: var(--text); }
+.tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+/* Form */
+.form { display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px; }
+.form-row { display: flex; gap: 12px; flex-wrap: wrap; }
+.form-group { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 140px; }
+.form-group label { font-size: 12px; color: var(--text2); font-weight: 500; }
+.form-group input, .form-group textarea, .form-group select {
+  padding: 10px 12px; background: var(--surface2); border: 1px solid var(--border);
+  border-radius: var(--radius); color: var(--text); font-size: 13px; outline: none;
+  font-family: inherit; resize: vertical;
+}
+.form-group textarea { min-height: 80px; }
+.form-group input:focus, .form-group textarea:focus, .form-group select:focus {
+  border-color: var(--accent);
+}
+
+/* Buttons */
+.btn {
+  padding: 12px 24px; border-radius: var(--radius); border: none; cursor: pointer;
+  font-size: 14px; font-weight: 600; transition: all .2s; display: inline-flex;
+  align-items: center; gap: 6px; justify-content: center;
+}
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-primary:hover { background: #5b4bd5; }
+.btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+.btn-outline:hover { border-color: var(--accent); }
+.btn-sm { padding: 6px 12px; font-size: 12px; }
+.btn-row { display: flex; gap: 8px; align-items: center; }
+
+/* Output */
+.output-box {
+  background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 20px; min-height: 120px; white-space: pre-wrap; font-size: 14px;
+  line-height: 1.8; position: relative; margin-bottom: 12px;
+}
+.output-box:empty::after { content: "点击生成按钮，AI 将为你创作内容..."; color: var(--text2); }
+.output-box.loading { opacity: 0.6; }
+.output-spinner { display: none; text-align: center; padding: 20px; color: var(--text2); }
+.output-spinner.show { display: block; }
+.output-spinner::after { content: ""; display: inline-block; width: 20px; height: 20px;
+  border: 2px solid var(--border); border-top-color: var(--accent);
+  border-radius: 50%; animation: spin .8s linear infinite; margin-left: 8px; vertical-align: middle; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* History */
+.history { margin-top: 24px; }
+.history h3 { font-size: 14px; color: var(--text2); margin-bottom: 12px; }
+.history-item {
+  padding: 12px 16px; background: var(--surface); border-radius: var(--radius);
+  margin-bottom: 8px; cursor: pointer; border: 1px solid transparent;
+  transition: all .2s;
+}
+.history-item:hover { border-color: var(--border); }
+.history-item .meta { font-size: 11px; color: var(--text2); margin-bottom: 4px; }
+.history-item .preview { font-size: 13px; color: var(--text); overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; }
+
+/* Responsive */
+@media (max-width: 600px) {
+  .form-row { flex-direction: column; }
+  .tabs { gap: 2px; }
+  .tab { padding: 6px 12px; font-size: 12px; }
+}
+
+/* Toast */
+.toast {
+  position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+  background: #333; color: #fff; padding: 10px 24px; border-radius: 24px;
+  font-size: 13px; z-index: 999; opacity: 0; transition: opacity .3s;
+}
+.toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="header">
+    <h1>AI Content Studio — AI自媒体内容工厂</h1>
+    <p>一键生成小红书文案、短视频脚本、商品详情、公众号文章</p>
+  </div>
+
+  <div class="key-bar" style="display:none">
+    <input type="password" id="apiKey" placeholder="输入 DeepSeek API Key (sk-...)" />
+    <span class="badge off" id="keyStatus">未连接</span>
+  </div>
+
+  <div class="tabs" id="tabs">
+    <div class="tab active" data-tool="xiaohongshu">小红书文案</div>
+    <div class="tab" data-tool="douyin">抖音脚本</div>
+    <div class="tab" data-tool="wechat">朋友圈营销</div>
+    <div class="tab" data-tool="product">商品详情</div>
+    <div class="tab" data-tool="gzh">公众号文章</div>
+    <div class="tab" data-tool="email">营销邮件</div>
+  </div>
+
+  <div class="form" id="form"></div>
+
+  <div class="output-spinner" id="spinner">AI 正在创作中</div>
+  <div class="output-box" id="output"></div>
+
+  <div class="btn-row">
+    <button class="btn btn-primary" id="generateBtn" disabled>生成内容</button>
+    <button class="btn btn-outline btn-sm" id="copyBtn" disabled>复制</button>
+    <button class="btn btn-outline btn-sm" id="clearBtn">清空</button>
+  </div>
+
+  <div class="history" id="history" style="display:none">
+    <h3>历史记录</h3>
+    <div id="historyList"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const TOOLS = {
+  xiaohongshu: {
+    name: "小红书文案生成器",
+    fields: [
+      { id: "topic", label: "主题/产品", type: "text", placeholder: "例如：春季护肤好物推荐" },
+      { id: "audience", label: "目标人群", type: "text", placeholder: "例如：25-35岁职场女性" },
+      { id: "tone", label: "语气风格", type: "select", options: ["活泼种草", "专业科普", "真实分享", "教程干货"] },
+    ],
+    system: "你是小红书爆款文案写手。风格：真实口吻、有网感、用emoji分段、有互动引导。写过多个10w+笔记。",
+    prompt: (f) => `写一篇小红书种草笔记。\n主题：${f.topic}\n目标人群：${f.audience}\n风格：${f.tone}\n\n要求：\n1. 标题吸引眼球（15字以内）\n2. 正文400-600字\n3. 分4-5段，每段配emoji\n4. 加入3-5个相关话题标签\n5. 结尾引导评论互动`
+  },
+  douyin: {
+    name: "抖音口播脚本",
+    fields: [
+      { id: "topic", label: "视频主题", type: "text", placeholder: "例如：3个让老板加薪的说话技巧" },
+      { id: "style", label: "视频风格", type: "select", options: ["口播干货", "情景剧", "清单体", "Vlog旁白"] },
+      { id: "duration", label: "时长", type: "select", options: ["30秒", "60秒", "90秒"] },
+    ],
+    system: "你是抖音爆款脚本写手。风格：强吸引开头、3秒抓住注意力、口语化、有爆点。",
+    prompt: (f) => `写一个抖音${f.style}脚本。\n主题：${f.topic}\n时长：${f.duration}\n\n要求：\n1. 0-3秒钩子（一句话抓住注意力）\n2. 分时间段写脚本（每段包含画面描述 + 口播台词）\n3. 结尾有引导关注的话术\n4. 推荐2-3个BGM`
+  },
+  wechat: {
+    name: "朋友圈营销文案",
+    fields: [
+      { id: "product", label: "产品/服务", type: "text", placeholder: "例如：手工烘焙蛋糕" },
+      { id: "angle", label: "切入角度", type: "select", options: ["客户好评", "限时活动", "干货科普", "日常展示", "痛点解决"] },
+    ],
+    system: "你是朋友圈营销文案高手。风格：像朋友推荐，不硬广，有生活感，让人想下单。",
+    prompt: (f) => `写3条朋友圈营销文案。\n产品：${f.product}\n角度：${f.angle}\n\n每条文案要求：\n- 100字左右\n- 配图建议\n- 发布时间建议（上午/中午/晚上）`
+  },
+  product: {
+    name: "商品详情页文案",
+    fields: [
+      { id: "product", label: "商品名称", type: "text", placeholder: "例如：便携式挂烫机" },
+      { id: "features", label: "核心卖点", type: "textarea", placeholder: "例如：30秒出蒸汽、不伤衣物、迷你便携" },
+      { id: "price", label: "价格区间", type: "text", placeholder: "例如：99-129元" },
+    ],
+    system: "你是电商文案专家。风格：突出卖点、制造紧迫感、解决用户顾虑、引导下单。",
+    prompt: (f) => `写一个商品详情页文案。\n商品：${f.product}\n卖点：${f.features}\n价格：${f.price}\n\n包含：\n1. 痛点引入（2-3句）\n2. 产品介绍（核心卖点+规格）\n3. 使用场景（3个）\n4. 为什么选我们（3个理由）\n5. 行动号召`
+  },
+  gzh: {
+    name: "公众号文章大纲",
+    fields: [
+      { id: "title", label: "文章主题", type: "text", placeholder: "例如：2024年职场人必备的5个AI工具" },
+      { id: "audience", label: "读者画像", type: "text", placeholder: "例如：职场新人、互联网从业者" },
+    ],
+    system: "你是公众号爆文写手。风格：深度、有结构、金句频出、可读性强。",
+    prompt: (f) => `写一篇公众号文章大纲+引言。\n主题：${f.title}\n读者：${f.audience}\n\n包含：\n1. 爆款标题（3个备选）\n2. 引言（200字，用故事/数据/痛点引入）\n3. 大纲（4-6个小标题）\n4. 结尾金句`
+  },
+  email: {
+    name: "营销邮件",
+    fields: [
+      { id: "goal", label: "邮件目的", type: "select", options: ["新品发布", "促销活动", "客户召回", "会员关怀", "通知公告"] },
+      { id: "offer", label: "具体内容", type: "textarea", placeholder: "例如：全场8折、新会员送券" },
+    ],
+    system: "你是EDM营销专家。风格：专业、简洁、有清晰的CTA。",
+    prompt: (f) => `写一封营销邮件。\n目的：${f.goal}\n内容：${f.offer}\n\n要求：\n1. 吸引人的邮件标题（2个备选）\n2. 正文200-300字\n3. 清晰的CTA按钮文案\n4. 退订说明（合规）`
+  },
+};
+
+let currentTool = "xiaohongshu";
+let history = JSON.parse(localStorage.getItem("ai_studio_history") || "[]");
+
+// Init
+document.getElementById("apiKey").addEventListener("input", updateKeyStatus);
+document.getElementById("apiKey").value = localStorage.getItem("ds_api_key") || "";
+updateKeyStatus();
+
+document.getElementById("tabs").addEventListener("click", (e) => {
+  const tab = e.target.closest(".tab");
+  if (!tab) return;
+  document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+  tab.classList.add("active");
+  currentTool = tab.dataset.tool;
+  renderForm();
+  document.getElementById("output").textContent = "";
+});
+
+document.getElementById("generateBtn").addEventListener("click", generate);
+document.getElementById("copyBtn").addEventListener("click", copyOutput);
+document.getElementById("clearBtn").addEventListener("click", () => {
+  document.getElementById("output").textContent = "";
+  document.getElementById("copyBtn").disabled = true;
+});
+document.getElementById("generateBtn").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && e.ctrlKey) generate();
+});
+
+renderForm();
+renderHistory();
+
+function updateKeyStatus() {
+  const key = document.getElementById("apiKey").value.trim();
+  const badge = document.getElementById("keyStatus");
+  const btn = document.getElementById("generateBtn");
+  const hasKey = key.startsWith("sk-") && key.length > 30;
+  badge.textContent = hasKey ? "已连接" : "未连接";
+  badge.className = "badge " + (hasKey ? "on" : "off");
+  btn.disabled = !hasKey;
+  if (hasKey) localStorage.setItem("ds_api_key", key);
+}
+
+function renderForm() {
+  const tool = TOOLS[currentTool];
+  let html = "";
+  for (const f of tool.fields) {
+    if (f.type === "text" || f.type === undefined) {
+      html += `<div class="form-group">
+        <label>${f.label}</label>
+        <input type="text" id="field_${f.id}" placeholder="${f.placeholder}" />
+      </div>`;
+    } else if (f.type === "textarea") {
+      html += `<div class="form-group" style="flex:2">
+        <label>${f.label}</label>
+        <textarea id="field_${f.id}" placeholder="${f.placeholder}"></textarea>
+      </div>`;
+    } else if (f.type === "select") {
+      html += `<div class="form-group">
+        <label>${f.label}</label>
+        <select id="field_${f.id}">${f.options.map(o => `<option>${o}</option>`).join("")}</select>
+      </div>`;
+    }
+  }
+  document.getElementById("form").innerHTML = `<div class="form-row">${html}</div>`;
+}
+
+function getFields() {
+  const tool = TOOLS[currentTool];
+  const data = {};
+  for (const f of tool.fields) {
+    const el = document.getElementById("field_" + f.id);
+    if (el) data[f.id] = el.value || el.options?.[el.selectedIndex]?.text || "";
+  }
+  return data;
+}
+
+async function generate() {
+  const key = document.getElementById("apiKey").value.trim();
+  if (!key.startsWith("sk-")) return toast("请先输入有效的 API Key");
+
+  const tool = TOOLS[currentTool];
+  const fields = getFields();
+  const btn = document.getElementById("generateBtn");
+  const output = document.getElementById("output");
+  const spinner = document.getElementById("spinner");
+
+  btn.disabled = true;
+  output.className = "output-box loading";
+  spinner.className = "output-spinner show";
+
+  try {
+    const resp = await fetch("https://api.deepseek.com/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + key,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "deepseek-chat",
+        messages: [
+          { role: "system", content: tool.system },
+          { role: "user", content: tool.prompt(fields) },
+        ],
+        temperature: 0.8,
+        max_tokens: 2000,
+      }),
+    });
+
+    if (!resp.ok) {
+      const err = await resp.json();
+      throw new Error(err.error?.message || "API 请求失败");
+    }
+
+    const data = await resp.json();
+    const content = data.choices[0].message.content;
+
+    output.textContent = content;
+    output.className = "output-box";
+    document.getElementById("copyBtn").disabled = false;
+
+    // Save to history
+    history.unshift({
+      tool: tool.name,
+      time: new Date().toLocaleString("zh-CN"),
+      content: content,
+    });
+    if (history.length > 20) history = history.slice(0, 20);
+    localStorage.setItem("ai_studio_history", JSON.stringify(history));
+    renderHistory();
+  } catch (e) {
+    output.textContent = "生成失败: " + e.message;
+    output.className = "output-box";
+    toast("生成失败，请检查 API Key 和网络");
+  } finally {
+    btn.disabled = false;
+    spinner.className = "output-spinner";
+  }
+}
+
+function copyOutput() {
+  const text = document.getElementById("output").textContent;
+  if (!text) return;
+  navigator.clipboard.writeText(text).then(() => toast("已复制到剪贴板"));
+}
+
+function renderHistory() {
+  const el = document.getElementById("historyList");
+  if (!history.length) {
+    document.getElementById("history").style.display = "none";
+    return;
+  }
+  document.getElementById("history").style.display = "block";
+  el.innerHTML = history.slice(0, 10).map((h, i) => `
+    <div class="history-item" onclick="loadHistory(${i})">
+      <div class="meta">${h.tool}  ${h.time}</div>
+      <div class="preview">${h.content.slice(0, 80)}...</div>
+    </div>
+  `).join("");
+}
+
+function loadHistory(i) {
+  document.getElementById("output").textContent = history[i].content;
+  document.getElementById("copyBtn").disabled = false;
+}
+
+function toast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.className = "toast show";
+  setTimeout(() => t.className = "toast", 2000);
+}
+
+// Auto-save fields
+document.getElementById("form").addEventListener("change", () => {
+  const fields = getFields();
+  localStorage.setItem("ai_studio_fields_" + currentTool, JSON.stringify(fields));
+});
+</script>
+</body>
+</html>
